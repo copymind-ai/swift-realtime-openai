@@ -102,6 +102,12 @@ public final class Conversation: @unchecked Sendable {
 		}
 	}
 
+	/// Disconnect from the conversation and close the WebRTC connection.
+	public func disconnect() {
+		client.disconnect()
+		errorStream.finish()
+	}
+
 	/// Wait for the connection to be established
 	public func waitForConnection() async {
 		while status != .connected {
@@ -178,6 +184,8 @@ private extension Conversation {
 				self.session = session
 			case let .conversationItemCreated(_, item, _):
 				entries.append(item)
+			case let .conversationItemDone(_, item, _):
+				entries.append(item)
 			case let .conversationItemDeleted(_, itemId):
 				entries.removeAll { $0.id == itemId }
 			case let .conversationItemInputAudioTranscriptionCompleted(_, itemId, contentIndex, transcript, _, _):
@@ -244,11 +252,20 @@ private extension Conversation {
 				isModelSpeaking = true
 			case .outputAudioBufferStopped:
 				isModelSpeaking = false
+			case .outputAudioBufferCleared:
+				isModelSpeaking = false
 			case let .responseOutputItemDone(_, _, _, item):
-				updateEvent(id: item.id) { message in
-					guard case let .message(newMessage) = item else { return }
-
-					message = newMessage
+				switch item {
+				case let .message(newMessage):
+					updateEvent(id: item.id) { message in
+						message = newMessage
+					}
+				case .functionCall:
+					if !entries.contains(where: { $0.id == item.id }) {
+						entries.append(item)
+					}
+				default:
+					break
 				}
 			default: break
 		}

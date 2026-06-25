@@ -63,7 +63,7 @@ public struct Response: Identifiable, Equatable, Hashable, Codable, Sendable {
 		case inProgress = "in_progress"
 	}
 
-	public struct Usage: Equatable, Hashable, Codable, Sendable {
+	public struct TokenUsage: Equatable, Hashable, Codable, Sendable {
 		public let totalTokens: Int
 		public let inputTokens: Int
 		public let outputTokens: Int
@@ -85,6 +85,40 @@ public struct Response: Identifiable, Equatable, Hashable, Codable, Sendable {
 		public struct OutputTokenDetails: Equatable, Hashable, Codable, Sendable {
 			public let textTokens: Int
 			public let audioTokens: Int
+		}
+	}
+
+	public struct DurationUsage: Equatable, Hashable, Codable, Sendable {
+		public let type: String
+		public let seconds: Int
+	}
+
+	public enum Usage: Equatable, Hashable, Codable, Sendable {
+		case tokenBased(TokenUsage)
+		case durationBased(DurationUsage)
+
+		public init(from decoder: Decoder) throws {
+			let container = try decoder.singleValueContainer()
+
+			// Try to decode as duration-based first (simpler structure)
+			if let durationUsage = try? container.decode(DurationUsage.self) {
+				self = .durationBased(durationUsage)
+				return
+			}
+
+			// Fall back to token-based
+			let tokenUsage = try container.decode(TokenUsage.self)
+			self = .tokenBased(tokenUsage)
+		}
+
+		public func encode(to encoder: Encoder) throws {
+			var container = encoder.singleValueContainer()
+			switch self {
+			case .tokenBased(let usage):
+				try container.encode(usage)
+			case .durationBased(let usage):
+				try container.encode(usage)
+			}
 		}
 	}
 
